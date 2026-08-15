@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>РАСПЯТИЕ — проклятая страница</title>
+    <style>
+        /* ==================== БАЗОВЫЕ СТИЛИ И CRT-ЭФФЕКТЫ ==================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: none !important;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #0a0a0a;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Courier New', 'Times New Roman', monospace;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: background 0.3s;
+            cursor: none !important;
+        }
+
+        /* CRT-оверлей: сканлайны, виньетка, лёгкое зерно */
+        .crt-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15) 0px,
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            mix-blend-mode: multiply;
+            animation: flicker 0.12s infinite alternate;
+            box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.9);
+        }
+
+        /* VHS-шум и хроматическая аберрация через псевдоэлементы */
+        .vhs-noise {
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            pointer-events: none;
+            z-index: 40;
+            opacity: 0.25;
+            background: repeating-linear-gradient(
+                45deg,
+                rgba(255, 0, 0, 0.05) 0px,
+                rgba(0, 255, 0, 0.03) 2px,
+                rgba(0, 0, 255, 0.06) 4px,
+                transparent 8px
+            );
+            mix-blend-mode: screen;
+            animation: grainShift 1.2s steps(3) infinite;
+        }
+
+        /* Плёночное зерно и blur */
+        .grain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 45;
+            opacity: 0.2;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23n)" opacity="0.5"/></svg>');
+            mix-blend-mode: overlay;
+            filter: blur(0.5px);
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.8; }
+            100% { opacity: 0.95; }
+        }
+        @keyframes grainShift {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(-10px, 5px); }
+            50% { transform: translate(5px, -8px); }
+            75% { transform: translate(-8px, -2px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        /* Главный контейнер */
+        .main-scene {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        /* Кресты и стикмены — SVG для чистоты */
+        .crosses-container {
+            position: relative;
+            width: 600px;
+            height: 500px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cross {
+            position: absolute;
+            transition: opacity 0.2s, filter 0.4s;
+            pointer-events: none;
+        }
+
+        #living-cross {
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            filter: drop-shadow(0 0 8px #3a1f0b);
+        }
+
+        #inverted-cross {
+            width: 90%;
+            height: 90%;
+            z-index: 4;
+            opacity: 0.1;
+            filter: invert(1) hue-rotate(45deg) drop-shadow(0 0 15px #5a0a0a);
+            transition: opacity 0.7s, filter 0.7s;
+            transform: rotate(180deg);
+        }
+
+        /* Стикмены на живом кресте (веревки) */
+        .stickman-rope {
+            position: absolute;
+            width: 20px;
+            height: 100px;
+            z-index: 7;
+            pointer-events: auto;
+            cursor: none !important;
+        }
+
+        .rope {
+            width: 2px;
+            height: 100%;
+            background: #3a2a1a;
+            margin: 0 auto;
+            transform-origin: top center;
+            transition: transform 0.3s;
+        }
+
+        .stickman {
+            width: 18px;
+            height: 40px;
+            position: relative;
+            margin-top: 5px;
+            background: #111;
+            border-radius: 2px;
+            transform-origin: top center;
+            transition: transform 0.2s;
+            animation: idleSwing 3s ease-in-out infinite;
+        }
+
+        .stickman::before,
+        .stickman::after {
+            content: '';
+            position: absolute;
+            background: #111;
+            width: 2px;
+            height: 18px;
+            top: 5px;
+        }
+        .stickman::before { left: -6px; transform: rotate(20deg); }
+        .stickman::after { right: -6px; transform: rotate(-20deg); }
+
+        .stickman::after {
+            background: #111;
+            width: 2px;
+            height: 18px;
+            top: 5px;
+            right: -6px;
+            transform: rotate(-20deg);
+        }
+
+        @keyframes idleSwing {
+            0%, 100% { transform: rotate(3deg); }
+            50% { transform: rotate(-3deg); }
+        }
+
+        /* Позиции верёвок на кресте */
+        .rope-left-1 { top: 40%; left: 25%; }
+        .rope-left-2 { top: 45%; left: 28%; }
+        .rope-right-1 { top: 40%; right: 25%; }
+        .rope-right-2 { top: 45%; right: 28%; }
+
+        /* Заголовок */
+        .title-block {
+            text-align: center;
+            z-index: 20;
+            margin-top: -20px;
+            text-shadow: 0 0 20px #8b0000, 0 0 40px #3a0000;
+            cursor: none !important;
+        }
+
+        .main-title {
+            font-size: 5rem;
+            letter-spacing: 15px;
+            color: #cc2222;
+            font-weight: bold;
+            animation: titleGlitch 5s infinite, titleFlicker 2s infinite;
+            transition: all 0.2s;
+            transform-origin: center;
+            cursor: none !important;
+        }
+
+        .subtitle {
+            font-size: 1.4rem;
+            color: #a06060;
+            margin-top: 5px;
+            letter-spacing: 5px;
+            animation: subtitleFlicker 3s infinite;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .subtitle .inverted-symbol {
+            display: inline-block;
+            transform: rotate(180deg);
+            font-size: 2rem;
+            color: #aa0000;
+        }
+
+        @keyframes titleGlitch {
+            0%, 91%, 100% { transform: skewX(0deg); text-shadow: 0 0 20px #8b0000; }
+            92% { transform: skewX(5deg); text-shadow: -3px 0 red, 3px 0 blue; }
+            94% { transform: skewX(-5deg); text-shadow: 3px 0 red, -3px 0 blue; }
+            96% { transform: skewX(2deg); text-shadow: 0 0 30px #ff0000; }
+        }
+
+        @keyframes titleFlicker {
+            0%, 70%, 100% { opacity: 1; }
+            72% { opacity: 0.2; }
+            74% { opacity: 0.8; }
+            78% { opacity: 0.1; }
+            80% { opacity: 1; }
+        }
+
+        @keyframes subtitleFlicker {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 0.3; }
+            75% { opacity: 0.9; }
+        }
+
+        /* Глаза, появляющиеся из темноты */
+        .eye-container {
+            position: fixed;
+            width: 50px;
+            height: 50px;
+            pointer-events: auto;
+            z-index: 30;
+            cursor: none !important;
+            background: radial-gradient(circle, #fff 10%, #a00 70%, #300 100%);
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.8s;
+            filter: blur(2px) drop-shadow(0 0 15px #f00);
+        }
+
+        .eye-container:hover {
+            filter: blur(0px) drop-shadow(0 0 25px #ff0000);
+            background: radial-gradient(circle, #fff 20%, #ff0000 80%, #300 100%);
+        }
+
+        /* Скрытые кликабельные зоны (невидимые двери) */
+        .hidden-zone {
+            position: fixed;
+            background: transparent;
+            z-index: 25;
+            pointer-events: auto;
+            cursor: none !important;
+            border-radius: 50%;
+            transition: background 0.3s;
+        }
+
+        /* Курсор-кастом и его глитчи */
+        #custom-cursor {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            background: #ccc;
+            border-radius: 50%;
+            pointer-events: none !important;
+            z-index: 9999;
+            mix-blend-mode: difference;
+            filter: drop-shadow(0 0 8px #fff);
+            transition: transform 0.05s, opacity 0.2s;
+            display: block;
+            left: -100px;
+            top: -100px;
+            cursor: none !important;
+        }
+
+        #custom-cursor.double {
+            box-shadow: 20px 0 0 #ccc, 0 0 0 #ccc;
+        }
+
+        /* Тени, двигающиеся боковым зрением — просто визуальные элементы */
+        .shadow-figure {
+            position: fixed;
+            width: 150px;
+            height: 300px;
+            background: radial-gradient(ellipse at bottom, rgba(0,0,0,0.8) 0%, transparent 70%);
+            z-index: 5;
+            pointer-events: none;
+            filter: blur(8px);
+            animation: shadowMove 7s infinite alternate;
+            opacity: 0.3;
+        }
+
+        @keyframes shadowMove {
+            0% { transform: translateX(-200px); opacity: 0.1; }
+            100% { transform: translateX(200px); opacity: 0.5; }
+        }
+
+        /* Часы назад — просто маленький текст */
+        .clock-backwards {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            font-size: 0.8rem;
+            color: #aa2222;
+            opacity: 0.5;
+            z-index: 35;
+            animation: fadeSlow 5s infinite;
+        }
+
+        @keyframes fadeSlow {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Комнаты — скрытые по умолчанию */
+        .room {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 60;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(5, 5, 5, 0.97);
+            color: #aaa;
+            font-size: 1.2rem;
+            text-align: center;
+            padding: 20px;
+            pointer-events: auto;
+            backdrop-filter: blur(5px);
+            cursor: none !important;
+        }
+
+        .room.active {
+            display: flex;
+        }
+
+        .room h2 {
+            color: #cc3333;
+            margin-bottom: 20px;
+            letter-spacing: 5px;
+            text-shadow: 0 0 20px #500;
+        }
+
+        .room p {
+            max-width: 600px;
+            margin: 10px;
+            font-style: italic;
+            color: #b09090;
+        }
+
+        .room .close-room {
+            margin-top: 30px;
+            padding: 10px 25px;
+            background: #1a0000;
+            color: #cc5555;
+            border: 1px solid #5a2020;
+            cursor: pointer !important;
+            font-family: inherit;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+        }
+        .room .close-room:hover {
+            background: #3a0505;
+            color: #ff7777;
+        }
+
+        /* Телевизор */
+        .tv-screen {
+            width: 300px;
+            height: 220px;
+            background: #111;
+            border: 8px solid #2a2a2a;
+            border-radius: 15px;
+            position: relative;
+            margin: 20px auto;
+            overflow: hidden;
+            box-shadow: 0 0 50px #000;
+            cursor: pointer !important;
+        }
+
+        .tv-static {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(0deg, #222 0px, #111 2px, #333 4px);
+            animation: tvNoise 0.2s infinite;
+            opacity: 0.8;
+        }
+
+        @keyframes tvNoise {
+            0% { background-position: 0 0; }
+            100% { background-position: 0 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- CRT-эффекты -->
+    <div class="crt-overlay"></div>
+    <div class="vhs-noise"></div>
+    <div class="grain"></div>
+
+    <!-- Кастомный курсор -->
+    <div id="custom-cursor"></div>
+
+    <!-- Тени -->
+    <div class="shadow-figure" style="top: 15%; left: 5%;"></div>
+    <div class="shadow-figure" style="bottom: 10%; right: 10%; animation-delay: -3s;"></div>
+
+    <!-- Часы назад -->
+    <div class="clock-backwards" id="backwards-clock">--:--</div>
+
+    <!-- Главная сцена -->
+    <div class="main-scene" id="main-scene">
+        <div class="crosses-container" id="crosses-container">
+            <!-- Животворящий крест с верёвками -->
+            <svg id="living-cross" class="cross" viewBox="0 0 600 500" xmlns="http://www.w3.org/2000/svg">
+                <rect x="270" y="50" width="60" height="400" fill="#4a2a1a" rx="5" />
+                <rect x="150" y="140" width="300" height="50" fill="#3a1f0b" rx="5" />
+                <!-- Текстура дерева -->
+                <path d="M280 60 L290 440 M310 70 L300 430 M265 80 L330 420" stroke="#2a1508" stroke-width="2" fill="none" opacity="0.6"/>
+            </svg>
+
+            <!-- Перевёрнутый крест позади -->
+            <svg id="inverted-cross" class="cross" viewBox="0 0 600 500" xmlns="http://www.w3.org/2000/svg">
+                <rect x="270" y="80" width="60" height="380" fill="#2a0a0a" rx="5" transform="rotate(180 300 250)" />
+                <rect x="160" y="160" width="280" height="50" fill="#1a0505" rx="5" transform="rotate(180 300 250)" />
+            </svg>
+
+            <!-- Верёвки со стикменами (4 штуки) -->
+            <div class="stickman-rope rope-left-1" data-rope-id="1">
+                <div class="rope"></div>
+                <div class="stickman"></div>
+            </div>
+            <div class="stickman-rope rope-left-2" data-rope-id="2">
+                <div class="rope"></div>
+                <div class="stickman"></div>
+            </div>
+            <div class="stickman-rope rope-right-1" data-rope-id="3">
+                <div class="rope"></div>
+                <div class="stickman"></div>
+            </div>
+            <div class="stickman-rope rope-right-2" data-rope-id="4">
+                <div class="rope"></div>
+                <div class="stickman"></div>
+            </div>
+        </div>
+
+        <!-- Заголовок -->
+        <div class="title-block" id="title-block">
+            <div class="main-title" id="main-title">РАСПЯТИЕ</div>
+            <div class="subtitle" id="subtitle">
+                <span>перевёрнутый крест</span>
+                <span class="inverted-symbol">†</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Скрытые комнаты (9 штук) -->
+    <div class="room" id="room-archive"><h2>АРХИВ</h2><p>Пыльные полки. Газеты за 1987 год. "Пропавшие найдены распятыми".</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-corridor"><h2>ДЛИННЫЙ КОРИДОР</h2><p>Скрип половиц. За спиной дышит.</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-stairs"><h2>ЛЕСТНИЦА</h2><p>Шаги сверху. Ты не один.</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-tv"><h2>КОМНАТА С ТЕЛЕВИЗОРОМ</h2><div class="tv-screen" id="tv-screen"><div class="tv-static" id="tv-static"></div></div><p>Он включается сам.</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-basement"><h2>ПОДВАЛ</h2><p>Сырость. Крысы. Скрежет цепей.</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-red"><h2>КРАСНАЯ КОМНАТА</h2><p style="color: #ff3333;">Здесь всё пропитано...</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-temple"><h2>ПУСТОЙ ХРАМ</h2><p>Алтарь перевёрнут. Свечи погашены.</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-candles"><h2>КОМНАТА СО СВЕЧАМИ</h2><p>Воск как слёзы. Тени танцуют.</p><button class="close-room">Вернуться</button></div>
+    <div class="room" id="room-photos"><h2>КОМНАТА С ФОТОГРАФИЯМИ</h2><p>Люди на снимках смотрят на тебя. Кресты...</p><button class="close-room">Вернуться</button></div>
+
+    <!-- Финал (появляется после 50 секретов) -->
+    <div class="room" id="final-room">
+        <h2 style="animation: spin 4s linear infinite; font-size: 3rem;">†</h2>
+        <p style="font-size: 2rem; color: #ff4444;">ФИЛЬМ</p>
+        <p style="font-size: 1.5rem;">"РАСПЯТИЕ"</p>
+        <p>Дата выхода: 31 октября</p>
+        <button class="close-room" id="trailer-btn" style="cursor: pointer;">Смотреть трейлер</button>
+    </div>
+    <style>@keyframes spin { 0% {transform: rotate(0deg);} 100% {transform: rotate(360deg);} }</style>
+
+    <script>
+        (function() {
+            // ==================== КОНСТАНТЫ И СОСТОЯНИЕ ====================
+            const SECRETS_TOTAL = 50;
+            let secretCount = parseInt(localStorage.getItem('crucifixion_secrets') || '0', 10);
+            let isGlitching = false;
+            let cursorVisible = true;
+
+            // DOM элементы
+            const cursor = document.getElementById('custom-cursor');
+            const titleBlock = document.getElementById('title-block');
+            const mainTitle = document.getElementById('main-title');
+            const subtitle = document.getElementById('subtitle');
+            const invertedCross = document.getElementById('inverted-cross');
+            const mainScene = document.getElementById('main-scene');
+            const crossesContainer = document.getElementById('crosses-container');
+            const backwardsClock = document.getElementById('backwards-clock');
+
+            // Все комнаты
+            const rooms = {
+                archive: document.getElementById('room-archive'),
+                corridor: document.getElementById('room-corridor'),
+                stairs: document.getElementById('room-stairs'),
+                tv: document.getElementById('room-tv'),
+                basement: document.getElementById('room-basement'),
+                red: document.getElementById('room-red'),
+                temple: document.getElementById('room-temple'),
+                candles: document.getElementById('room-candles'),
+                photos: document.getElementById('room-photos'),
+            };
+            const finalRoom = document.getElementById('final-room');
+            const tvScreen = document.getElementById('tv-screen');
+
+            // ==================== ИНИЦИАЛИЗАЦИЯ КУРСОРА ====================
+            function initCursor() {
+                console.log('Курсор инициализирован');
+                
+                // Отслеживаем движение мыши
+                document.addEventListener('mousemove', function(e) {
+                    if (cursorVisible) {
+                        cursor.style.left = (e.clientX - 6) + 'px';
+                        cursor.style.top = (e.clientY - 6) + 'px';
+                        cursor.style.opacity = '1';
+                    }
+                });
+
+                // Отслеживаем вход и выход мыши
+                document.addEventListener('mouseenter', function() {
+                    cursor.style.opacity = '1';
+                    cursorVisible = true;
+                });
+
+                document.addEventListener('mouseleave', function() {
+                    cursor.style.opacity = '0';
+                });
+
+                // Клик для эффекта
+                document.addEventListener('mousedown', function() {
+                    cursor.style.transform = 'scale(1.5)';
+                });
+                
+                document.addEventListener('mouseup', function() {
+                    cursor.style.transform = 'scale(1)';
+                });
+
+                // Иногда курсор исчезает, раздваивается
+                setInterval(() => {
+                    const rand = Math.random();
+                    if (rand < 0.1) {
+                        cursorVisible = false;
+                        cursor.style.opacity = '0';
+                        setTimeout(() => {
+                            cursorVisible = true;
+                            cursor.style.opacity = '1';
+                        }, 300);
+                    } else if (rand < 0.25) {
+                        cursor.classList.add('double');
+                        setTimeout(() => cursor.classList.remove('double'), 500);
+                    } else if (rand < 0.4) {
+                        cursor.style.transform = 'scale(2)';
+                        setTimeout(() => cursor.style.transform = 'scale(1)', 200);
+                    }
+                }, 7000);
+            }
+
+            // ==================== ОБНОВЛЕНИЕ СЧЁТЧИКА СЕКРЕТОВ ====================
+            function updateSecretDisplay() {
+                if (secretCount % 5 === 0 || secretCount === 10 || secretCount === 20 || secretCount === 30 || secretCount === 40 || secretCount === 50) {
+                    console.log(`%c[СЕКРЕТЫ] ${secretCount}/${SECRETS_TOTAL}`, 'color: #aa3333; font-weight: bold;');
+                }
+                applyProgressEffects();
+                localStorage.setItem('crucifixion_secrets', secretCount);
+            }
+
+            function applyProgressEffects() {
+                if (secretCount >= 10) {
+                    document.body.style.backgroundColor = '#0f0505';
+                    invertedCross.style.opacity = '0.25';
+                }
+                if (secretCount >= 20) {
+                    document.body.style.filter = 'contrast(1.1) saturate(1.2)';
+                    mainTitle.style.color = '#aa0000';
+                }
+                if (secretCount >= 30) {
+                    crossesContainer.style.filter = 'blur(0.5px) hue-rotate(10deg)';
+                }
+                if (secretCount >= 40) {
+                    document.querySelector('.crt-overlay').style.animationDuration = '0.05s';
+                }
+                if (secretCount >= 50) {
+                    triggerFinale();
+                }
+            }
+
+            function triggerFinale() {
+                setTimeout(() => {
+                    document.body.style.background = '#000';
+                    mainScene.style.display = 'none';
+                    finalRoom.classList.add('active');
+                }, 800);
+            }
+
+            // ==================== АУДИО (Web Audio API) ====================
+            let audioCtx;
+            function initAudio() {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch(e) {
+                    console.log('Web Audio API не поддерживается');
+                }
+            }
+
+            function playRandomSound() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const type = Math.floor(Math.random() * 5);
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                switch(type) {
+                    case 0: // ветер
+                        osc.type = 'sine';
+                        osc.frequency.value = 80 + Math.random() * 200;
+                        gain.gain.setValueAtTime(0.01, now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+                        osc.start(now);
+                        osc.stop(now + 1.5);
+                        break;
+                    case 1: // скрип
+                        osc.type = 'sawtooth';
+                        osc.frequency.value = 120;
+                        gain.gain.setValueAtTime(0.005, now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+                        osc.start(now);
+                        osc.stop(now + 0.8);
+                        break;
+                    case 2: // радиошум
+                        osc.type = 'square';
+                        osc.frequency.value = 200 + Math.random() * 500;
+                        gain.gain.setValueAtTime(0.003, now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2);
+                        osc.start(now);
+                        osc.stop(now + 2);
+                        break;
+                    case 3: // шаги
+                        osc.type = 'triangle';
+                        osc.frequency.value = 60;
+                        gain.gain.setValueAtTime(0.008, now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+                        osc.start(now);
+                        osc.stop(now + 0.6);
+                        break;
+                    default: // гул
+                        osc.type = 'sine';
+                        osc.frequency.value = 40;
+                        gain.gain.setValueAtTime(0.004, now);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3);
+                        osc.start(now);
+                        osc.stop(now + 3);
+                }
+            }
+
+            function startAmbientAudio() {
+                initAudio();
+                setInterval(() => {
+                    if (Math.random() < 0.5) playRandomSound();
+                }, 30000 + Math.random() * 60000);
+            }
+
+            // ==================== МОРЗЕ-ПОДСКАЗКИ ЧЕРЕЗ ЗВУК ====================
+            function playMorseSequence() {
+                if (!audioCtx) return;
+                const dot = 0.1, dash = 0.3;
+                const seq = [dot, dash, dot, dot]; // "Р" в морзе
+                let time = audioCtx.currentTime;
+                seq.forEach(dur => {
+                    const osc = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    osc.connect(g); g.connect(audioCtx.destination);
+                    osc.frequency.value = 700;
+                    g.gain.setValueAtTime(0.01, time);
+                    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+                    osc.start(time); osc.stop(time + dur);
+                    time += dur + 0.1;
+                });
+            }
+
+            // ==================== ГЛАЗА ИЗ ТЕМНОТЫ ====================
+            function spawnEye() {
+                if (document.querySelectorAll('.eye-container').length > 5) return;
+                const eye = document.createElement('div');
+                eye.className = 'eye-container';
+                eye.style.left = Math.random() * 80 + 5 + '%';
+                eye.style.top = Math.random() * 70 + 10 + '%';
+                eye.style.cursor = 'none';
+                document.body.appendChild(eye);
+
+                setTimeout(() => eye.style.opacity = '0.6', 100);
+                setTimeout(() => {
+                    eye.style.opacity = '0';
+                    setTimeout(() => eye.remove(), 1000);
+                }, 3500);
+
+                eye.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    secretCount = Math.min(SECRETS_TOTAL, secretCount + 1);
+                    updateSecretDisplay();
+                    eye.remove();
+                    playMorseSequence();
+                });
+            }
+
+            setInterval(spawnEye, 8000 + Math.random() * 5000);
+
+            // ==================== ВЕРЁВКИ: КЛИК ====================
+            document.querySelectorAll('.stickman-rope').forEach(rope => {
+                rope.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const stickman = rope.querySelector('.stickman');
+                    const ropeLine = rope.querySelector('.rope');
+                    const randomAngle = (Math.random() * 30) - 15;
+                    stickman.style.transform = `rotate(${randomAngle}deg)`;
+                    ropeLine.style.transform = `rotate(${randomAngle * 0.5}deg)`;
+                    
+                    // Скрип
+                    if (audioCtx) {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain); gain.connect(audioCtx.destination);
+                        osc.type = 'sawtooth';
+                        osc.frequency.value = 100;
+                        gain.gain.setValueAtTime(0.02, audioCtx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+                        osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+                    }
+                    
+                    if (Math.random() < 0.25) {
+                        secretCount = Math.min(SECRETS_TOTAL, secretCount + 1);
+                        updateSecretDisplay();
+                        showGlitchSymbol();
+                    }
+                });
+            });
+
+            // ==================== ГЛИТЧ СИМВОЛЫ ====================
+            function showGlitchSymbol() {
+                const symbols = ['҂', 'Ѧ', 'ꙮ', 'Ѫ', 'Ҩ', 'Ѭ', 'Ꙋ', 'Ⱎ', 'Ꙙ'];
+                const glitchEl = document.createElement('div');
+                glitchEl.style.position = 'fixed';
+                glitchEl.style.left = Math.random() * 80 + 5 + '%';
+                glitchEl.style.top = Math.random() * 70 + 10 + '%';
+                glitchEl.style.color = '#ff0000';
+                glitchEl.style.fontSize = '3rem';
+                glitchEl.style.zIndex = '90';
+                glitchEl.style.opacity = '0.8';
+                glitchEl.style.pointerEvents = 'none';
+                glitchEl.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+                document.body.appendChild(glitchEl);
+                setTimeout(() => glitchEl.remove(), 200);
+            }
+
+            // ==================== СЛУЧАЙНЫЕ ГЛИТЧИ ====================
+            function randomGlitch() {
+                if (isGlitching) return;
+                isGlitching = true;
+                const glitchTypes = ['invert', 'flash', 'shake', 'fade'];
+                const type = glitchTypes[Math.floor(Math.random() * glitchTypes.length)];
+                const body = document.body;
+                switch(type) {
+                    case 'invert':
+                        body.style.filter = 'invert(1) hue-rotate(180deg)';
+                        setTimeout(() => {
+                            body.style.filter = '';
+                            if (secretCount >= 20) body.style.filter = 'contrast(1.1) saturate(1.2)';
+                        }, 200);
+                        break;
+                    case 'flash':
+                        body.style.background = '#fff';
+                        setTimeout(() => body.style.background = '#0a0a0a', 100);
+                        break;
+                    case 'shake':
+                        body.style.transform = 'translate(10px, -5px)';
+                        setTimeout(() => body.style.transform = '', 80);
+                        break;
+                    case 'fade':
+                        mainTitle.style.opacity = '0.1';
+                        setTimeout(() => mainTitle.style.opacity = '1', 500);
+                        break;
+                }
+                setTimeout(() => { isGlitching = false; }, 200);
+            }
+
+            setInterval(randomGlitch, 8000 + Math.random() *
